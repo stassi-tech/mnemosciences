@@ -6,7 +6,7 @@
     <meta name="description" content="Jeux gratuits pour mémoriser les notions fondamentales de sciences et de technologie, du CE1 à la 3e." />
     <title>MNEMOSCIENCES — Les sciences à travers la mémoire</title>
     <meta name="theme-color" content="#9c7a4a" />
-    <!-- MNEMOSCIENCES v14 : même ossature que MNEMOMATHS et MNEMOGRAM (bandeau, ambiances, comptes, scores, bilan) -->
+    <!-- MNEMOSCIENCES v15 : même ossature que MNEMOMATHS et MNEMOGRAM (bandeau, ambiances, comptes, scores, bilan) -->
     <!-- v8 : installation comme une application (même méthode que Mnemart) : icône sur l'écran d'accueil,
          ouverture en plein écran sans la barre du navigateur. -->
     <link rel="manifest" href="manifest.json" />
@@ -15,7 +15,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="MNEMOSCIENCES" />
-    <link rel="stylesheet" href="style.css?v=14" />
+    <link rel="stylesheet" href="style.css?v=15" />
     <!-- Comptes : même service Firebase que Mnemart (connexion par e-mail), chargé en « defer » comme dans Mnemart -->
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -65,7 +65,7 @@
       <label><input type="radio" name="ambiance" value="" /><span>Salon Renoir</span></label>
       <label><input type="radio" name="ambiance" value="bauhaus" /><span>Bauhaus</span></label>
       <label><input type="radio" name="ambiance" value="space" /><span>Space Age</span></label>
-      <!-- v14 : droitier ou gaucher : de quel côté se met la marge (consigne, réponses, sorciers) -->
+      <!-- v19 : droitier ou gaucher : de quel côté se met la marge (consigne, réponses, sorciers) ; aussi dans Mon compte -->
       <p class="ambiance-title lateralite-titre">Disposition</p>
       <label><input type="radio" name="lateralite" value="droite" checked /><span>Marge à droite (droitier)</span></label>
       <label><input type="radio" name="lateralite" value="gauche" /><span>Marge à gauche (gaucher)</span></label>
@@ -217,37 +217,90 @@
       </div>
     </div>
 
-    <!-- ===================== COMPTE : FICHE DE L'ENFANT (« Mon compte ») ===================== -->
+    <!-- ===================== MON COMPTE (v22 : même chemin que dans Mnemart) ===================== -->
     <div id="profile-modal" class="modal-backdrop hidden">
-      <div class="modal-card account-card">
+      <div class="modal-card account-card mc-card">
         <button type="button" class="modal-close-x" data-close="profile-modal" aria-label="Fermer" title="Fermer">✕</button>
-        <h2 id="profile-modal-title">Mon compte</h2>
+        <p class="mc-eyebrow" id="profile-modal-title">MON COMPTE</p>
+        <div class="mc-haut">
+          <label class="mc-photo-pick">
+            <span class="mc-photo" id="mc-photo">📷</span>
+            <span class="mc-photo-label" id="mc-photo-label">Ajouter une photo</span>
+            <input type="file" id="mc-photo-input" accept="image/*" class="hidden" />
+          </label>
+          <p class="mc-email" id="profile-email-row"></p>
+        </div>
         <p class="account-intro" id="profile-intro"></p>
-        <form id="profile-form" class="account-form">
-          <div id="profile-fields"></div>
-          <p id="profile-error" class="account-error hidden"></p>
-          <p id="profile-notice" class="account-notice hidden"></p>
-          <button type="submit" class="primary-button">Enregistrer</button>
-        </form>
-        <div class="profile-scores" id="profile-scores"></div>
-        <div class="profile-send" id="profile-send"></div>
-        <p class="modal-hint" id="profile-email-row"></p>
-        <p class="modal-hint"><button type="button" id="profile-logout-button" class="link-label">Se déconnecter</button></p>
-        <!-- v13 : chacun gère lui-même ses données -->
-        <details class="mes-donnees">
-          <summary>Mes données : effacer mes scores ou supprimer mon compte</summary>
-          <div class="mes-donnees-body">
-            <button type="button" class="secondary-button" id="data-del-scores">Effacer tous mes scores</button>
-            <button type="button" class="secondary-button" id="data-del-mnemosciences">Effacer mes données MNEMOSCIENCES (fiche, photos, proches, scores)</button>
-            <button type="button" class="danger-button" id="data-del-account">Supprimer mon compte (MNEMOSCIENCES, MNEMOMATHS, MNEMOGRAM et MNEMART)</button>
-            <div class="hidden data-del-account-box" id="data-del-account-box">
-              <p>Le compte est commun à MNEMOSCIENCES, MNEMOMATHS, MNEMOGRAM et MNEMART : le supprimer efface toutes les données des quatre sites et l'accès à vos quatre espaces. Pour confirmer, écrivez votre mot de passe :</p>
-              <input type="password" id="data-password" autocomplete="current-password" />
-              <button type="button" class="danger-button" id="data-del-account-confirm">Supprimer définitivement mon compte</button>
+
+        <div class="mc-grille" id="mc-menu">
+          <button type="button" class="mc-menu-btn" data-target="mc-tech">Mes paramètres techniques</button>
+          <button type="button" class="mc-menu-btn" data-target="mc-esthetique">Personnalisation de l'interface</button>
+          <button type="button" class="mc-menu-btn" data-target="mc-fiche">La fiche du joueur</button>
+          <button type="button" class="mc-menu-btn" data-target="mc-scores">Mes scores</button>
+        </div>
+
+        <div class="mc-nav hidden" id="mc-nav">
+          <button type="button" class="mc-fleche" id="mc-prev" aria-label="Page précédente">←</button>
+          <span class="mc-menu-btn mc-courant" id="mc-nav-label"></span>
+          <button type="button" class="mc-fleche" id="mc-next" aria-label="Page suivante">→</button>
+        </div>
+
+        <div class="mc-section hidden" id="mc-tech">
+          <label class="mc-option"><input type="checkbox" id="pf-audio" /><span>Lecture audio (voix de synthèse)</span></label>
+          <div class="mc-ligne"><span>Voix utilisée :</span><select id="pf-voice"></select></div>
+          <div class="mc-ligne"><span>Emplacement des boutons :</span>
+            <select id="pf-handedness"><option value="right">Droite (droitier)</option><option value="left">Gauche (gaucher)</option></select></div>
+          <button type="button" class="mc-bouton-vert mc-efface">Effacer la sélection</button>
+          <button type="button" class="mc-bouton-vert mc-retour">Retour à la page d'accueil de mon compte</button>
+        </div>
+
+        <div class="mc-section hidden" id="mc-esthetique">
+          <p class="mc-aide">Change l'apparence de l'application : le fond et les couleurs. Ce sont les ambiances de Mnemart.</p>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="gothique" /><span>Gothique international — or et bleu lapis-lazuli (réf. enluminures, 15e siècle)</span></label>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="renaissance" /><span>Galerie Renaissance — terre cuite et or vieilli (réf. palais florentins)</span></label>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="versailles" /><span>Château de Versailles — or et marbre veiné (réf. Galerie des Glaces)</span></label>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="ermitage" /><span>Ermitage Rococo — bleu impérial et or (réf. Saint-Pétersbourg)</span></label>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="wedgwood" /><span>Pure Wedgwood — bleu pâle et camée crème</span></label>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="pitti" /><span>Romantique Pitti — velours et or (réf. Palazzo Pitti, Florence)</span></label>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="" /><span>Salon Renoir — touches impressionnistes, bronze et beige</span></label>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="bauhaus" /><span>Bauhaus — cercle, triangle, carré (réf. MoMA, New York)</span></label>
+          <label class="mc-option"><input type="radio" name="pf-ambiance" value="space" /><span>Space Age — orbite et chrome (réf. Guggenheim, New York)</span></label>
+          <button type="button" class="mc-bouton-vert mc-efface">Effacer la sélection</button>
+          <button type="button" class="mc-bouton-vert mc-retour">Retour à la page d'accueil de mon compte</button>
+        </div>
+
+        <div class="mc-section hidden" id="mc-fiche">
+          <form id="profile-form" class="account-form">
+            <div id="profile-fields"></div>
+            <p id="profile-error" class="account-error hidden"></p>
+            <p id="profile-notice" class="account-notice hidden"></p>
+            <button type="submit" class="primary-button">Enregistrer</button>
+          </form>
+          <!-- v13 : chacun gère lui-même ses données -->
+          <details class="mes-donnees">
+            <summary>Mes données : effacer mes scores ou supprimer mon compte</summary>
+            <div class="mes-donnees-body">
+              <button type="button" class="secondary-button" id="data-del-scores">Effacer tous mes scores</button>
+              <button type="button" class="secondary-button" id="data-del-mnemosciences">Effacer mes données MNEMOSCIENCES (fiche, photos, proches, scores)</button>
+              <button type="button" class="danger-button" id="data-del-account">Supprimer mon compte (MNEMORTHO, MNEMOGRAM, MNEMOMATHS, MNEMOSCIENCES et MNEMART)</button>
+              <div class="hidden data-del-account-box" id="data-del-account-box">
+                <p>Le compte est commun à MNEMORTHO, MNEMOGRAM, MNEMOMATHS, MNEMOSCIENCES et MNEMART : le supprimer efface toutes les données de ces sites et l'accès à tous vos espaces. Pour confirmer, écrivez votre mot de passe :</p>
+                <input type="password" id="data-password" autocomplete="current-password" />
+                <button type="button" class="danger-button" id="data-del-account-confirm">Supprimer définitivement mon compte</button>
+              </div>
+              <p id="data-msg" class="hidden"></p>
             </div>
-            <p id="data-msg" class="hidden"></p>
-          </div>
-        </details>
+          </details>
+          <button type="button" class="mc-bouton-vert mc-retour">Retour à la page d'accueil de mon compte</button>
+        </div>
+
+        <div class="mc-section hidden" id="mc-scores">
+          <div class="profile-scores" id="profile-scores"></div>
+          <div class="profile-send" id="profile-send"></div>
+          <button type="button" class="mc-bouton-vert mc-retour">Retour à la page d'accueil de mon compte</button>
+        </div>
+        <!-- la déconnexion se fait avec 🚪, comme dans Mnemart -->
+        <button type="button" id="profile-logout-button" class="hidden">Se déconnecter</button>
       </div>
     </div>
 
@@ -322,6 +375,6 @@
       <div id="report-send" class="report-send no-print"></div>
     </div>
 
-    <script defer src="app.js?v=14"></script>
+    <script defer src="app.js?v=15"></script>
   </body>
 </html>

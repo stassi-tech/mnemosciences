@@ -1,4 +1,4 @@
-/* MNEMOSCIENCES v14 — app.js (assemblé) */
+/* MNEMOSCIENCES v15 — app.js (assemblé) */
 /* ============================================================
    MNEMOSCIENCES — programme de l'application
    Les sciences à travers la mémoire, du CE1 à la 3e.
@@ -22,8 +22,9 @@
    v11 : au CE, chaque exercice passe d'une quinzaine à une trentaine de questions (213 nouvelles, toutes illustrées).
    v12 : sur smartphone, le bandeau ne garde que ←, 🏠, le volume et ☰ ; les autres icônes passent dans le menu ☰.
    v13 : la voix utilise aussi les écritures publiées par l'atelier de prononciation (commun aux trois applications).
-   v14 : l'explication s'écrit sur le tableau ; les sorciers parlent dans la marge de droite ; option gaucher (marge à gauche). */
-const APP_VERSION = 'v14';
+   v14 : l'explication s'écrit sur le tableau ; les sorciers parlent dans la marge de droite ; option gaucher (marge à gauche).
+   v15 : Mon compte prend le même chemin que dans Mnemart (accueil du compte, paramètres techniques, personnalisation, fiche du joueur, scores). */
+const APP_VERSION = 'v15';
 
 const $ = (id) => document.getElementById(id);
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -4597,7 +4598,7 @@ async function renderScoreHistory() {
   const avecMail = (playerProfile?.adultes || []).filter((a) => a.email);
   let h = `<div class="send-block"><p class="send-title">🏅 Bilan de progression</p><button type="button" class="primary-button bilan-button" id="open-bilan">Voir mon bilan de progression</button></div>`;
   if (optEnvoi(playerProfile)) {
-    h += !avecMail.length ? '<p class="send-hint">Pour envoyer tes résultats, ajoute l\'adresse e-mail d\'un proche dans ta fiche (ci-dessus).</p>' : `
+    h += !avecMail.length ? '<p class="send-hint">Pour envoyer tes résultats, ajoute l\'adresse e-mail d\'un proche dans « La fiche du joueur ».</p>' : `
       <div class="send-block"><p class="send-title">✉️ Envoi par e-mail à :</p>
         <p class="send-hint send-howto">Le message s'ouvre déjà écrit, avec les adresses : il ne reste qu'à cliquer sur « Envoyer ».</p>
         <div class="send-list" id="psend-list">${avecMail.map((a) => `<label class="send-person"><input type="checkbox" value="${esc(a.email)}" checked />${a.photo ? `<img class="send-photo" src="${a.photo}" alt="" />` : ''}<span>${esc(LIENS[a.lien]?.label || a.email)}${a.prenom ? ' ' + esc(a.prenom) : ''}</span></label>`).join('')}</div>
@@ -4904,7 +4905,7 @@ function wireAccount() {
     const p = readProfileFields('pro');
     const pb = checkProfile(p); if (pb) { err.textContent = pb; err.classList.remove('hidden'); return; }
     playerProfile = p; updateAccountBar();
-    try { await saveProfile(currentUser.uid, p); ok.textContent = 'Fiche enregistrée.'; ok.classList.remove('hidden'); setTimeout(() => $('profile-modal').classList.add('hidden'), 900); }
+    try { await saveProfile(currentUser.uid, p); ok.textContent = 'Fiche enregistrée.'; ok.classList.remove('hidden'); setTimeout(mcAccueil, 900); }
     catch (ex) { console.warn(ex); ok.textContent = 'Fiche gardée sur cet appareil (l\'enregistrement en ligne a échoué, il sera retenté à la prochaine modification).'; ok.classList.remove('hidden'); }
   });
   $('profile-logout-button').addEventListener('click', () => { $('profile-modal').classList.add('hidden'); auth.signOut(); });
@@ -5067,3 +5068,123 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   document.addEventListener('click', (ev) => { if (!menu.contains(ev.target)) fermer(); });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fermer(); });
 })();
+/* ------------------------------------------------------------
+   MON COMPTE, SUR LE MODÈLE DE MNEMART (v15 de MNEMOSCIENCES)
+   Pourquoi : Stéphane veut, dans toutes les applications MNEMO, le même chemin que dans Mnemart :
+   une page d'accueil du compte (photo, adresse, quatre boutons), puis une page par sujet, avec
+   « Effacer la sélection » et « Retour à la page d'accueil de mon compte ».
+   Ce qui n'a pas de sens ici a été retiré (chronomètre, drapeaux, micro, configurations enregistrées) ;
+   à la place des configurations, la fiche du joueur (prénoms des proches pour les sorciers, e-mails).
+   Les réglages communs à toutes les applications MNEMO (même site) sont rangés sous le même nom :
+   « handedness » (droitier / gaucher, comme Mnemart) et « mnemo-voix » (la voix choisie).
+   ------------------------------------------------------------ */
+const MC_APP = 'mnemosciences';
+const MC_SECTIONS = ['mc-tech', 'mc-esthetique', 'mc-fiche', 'mc-scores'];
+const MC_SEQUENCE = ['mc-tech', 'mc-esthetique'];   /* comme dans Mnemart : les flèches passent de l'un à l'autre */
+const MC_TITRES = { 'mc-tech': 'Mes paramètres techniques', 'mc-esthetique': "Personnalisation de l'interface", 'mc-fiche': 'La fiche du joueur', 'mc-scores': 'Mes scores' };
+
+/* La voix choisie dans « Mes paramètres techniques » passe avant le choix automatique. */
+const mcVoixAuto = pickFrenchVoice;
+pickFrenchVoice = function (prefer) {
+  let nom = ''; try { nom = localStorage.getItem('mnemo-voix') || ''; } catch (e) {}
+  if (nom && 'speechSynthesis' in window) { const v = speechSynthesis.getVoices().find((x) => x.name === nom); if (v) return v; }
+  return mcVoixAuto(prefer);
+};
+
+function mcAccueil() {
+  $('mc-menu').classList.remove('hidden');
+  $('mc-nav').classList.add('hidden');
+  MC_SECTIONS.forEach((id) => $(id).classList.add('hidden'));
+  $('profile-modal').querySelector('.modal-card').scrollTop = 0;
+}
+function mcSection(id) {
+  $('mc-menu').classList.add('hidden');
+  MC_SECTIONS.forEach((s) => $(s).classList.toggle('hidden', s !== id));
+  const i = MC_SEQUENCE.indexOf(id);
+  /* le titre de la page est toujours affiché ; les flèches seulement entre les deux pages de réglages */
+  $('mc-nav').classList.remove('hidden');
+  $('mc-nav-label').textContent = MC_TITRES[id];
+  $('mc-prev').style.visibility = i > 0 ? 'visible' : 'hidden';
+  $('mc-next').style.visibility = i > -1 && i < MC_SEQUENCE.length - 1 ? 'visible' : 'hidden';
+  if (id === 'mc-tech') mcRemplitTech();
+  if (id === 'mc-esthetique') { const r = document.querySelector(`input[name="pf-ambiance"][value="${ambiance}"]`); if (r) r.checked = true; }
+  if (id === 'mc-scores') renderScoreHistory();
+  $('profile-modal').querySelector('.modal-card').scrollTop = 0;
+}
+function mcPhoto() {
+  const ph = playerProfile?.enfant?.photo;
+  $('mc-photo').innerHTML = ph ? `<img src="${ph}" alt="" />` : '📷';
+  $('mc-photo-label').textContent = ph ? 'Changer la photo' : 'Ajouter une photo';
+}
+function mcRemplitTech() {
+  $('pf-audio').checked = volumeLevel > 0;
+  const voix = ('speechSynthesis' in window) ? speechSynthesis.getVoices().filter((v) => /^fr/i.test(v.lang)) : [];
+  let choisie = ''; try { choisie = localStorage.getItem('mnemo-voix') || ''; } catch (e) {}
+  $('pf-voice').innerHTML = voix.length
+    ? '<option value="">Automatique</option>' + voix.map((v) => `<option value="${esc(v.name)}"${v.name === choisie ? ' selected' : ''}>${esc(v.name)}</option>`).join('')
+    : '<option value="">Voix par défaut du système</option>';
+  $('pf-handedness').value = document.body.classList.contains('lefty') ? 'left' : 'right';
+}
+function mcVolume(n) {
+  volumeLevel = n;
+  try { localStorage.setItem(`${MC_APP}-volume`, String(n)); } catch (e) {}
+  refreshVolumeBars();
+  if (!n && 'speechSynthesis' in window) speechSynthesis.cancel();
+}
+function mcLateralite(g) {
+  gaucher = g; applyLateralite(g);
+  try { localStorage.setItem('handedness', g ? 'lefty' : 'righty'); } catch (e) {}
+  /* le même choix se trouve aussi dans le menu 🎨 (Disposition) : on le tient à jour */
+  document.querySelectorAll('input[name="lateralite"]').forEach((r) => { r.checked = (r.value === 'gauche') === g; });
+}
+function mcAmbiance(v) {
+  ambiance = v; applyAmbiance(v);
+  const r = document.querySelector(`input[name="ambiance"][value="${v}"]`); if (r) r.checked = true;
+  try { localStorage.setItem(`${MC_APP}-ambiance`, v); } catch (e) {}
+}
+
+/* « Mon compte » ouvre maintenant la page d'accueil du compte ; juste après une connexion sans fiche
+   (first = true), on va directement à la fiche du joueur, comme avant. */
+const mcOuvreFiche = openProfile;
+openProfile = function (first) {
+  mcOuvreFiche(first);
+  $('profile-modal-title').textContent = 'MON COMPTE';
+  $('profile-email-row').textContent = currentUser?.email || '';
+  mcPhoto();
+  if (first) mcSection('mc-fiche'); else mcAccueil();
+};
+
+document.querySelectorAll('.mc-menu-btn').forEach((b) => b.addEventListener('click', () => mcSection(b.dataset.target)));
+$('mc-prev').addEventListener('click', () => { const i = MC_SEQUENCE.indexOf(MC_SECTIONS.find((s) => !$(s).classList.contains('hidden'))); if (i > 0) mcSection(MC_SEQUENCE[i - 1]); });
+$('mc-next').addEventListener('click', () => { const i = MC_SEQUENCE.indexOf(MC_SECTIONS.find((s) => !$(s).classList.contains('hidden'))); if (i > -1 && i < MC_SEQUENCE.length - 1) mcSection(MC_SEQUENCE[i + 1]); });
+document.querySelectorAll('.mc-retour').forEach((b) => b.addEventListener('click', mcAccueil));
+document.querySelectorAll('.mc-efface').forEach((b) => b.addEventListener('click', () => {
+  if (b.closest('#mc-tech')) {
+    mcVolume(3);
+    try { localStorage.removeItem('mnemo-voix'); } catch (e) {}
+    mcLateralite(false);
+    mcRemplitTech();
+  } else {
+    mcAmbiance('');
+    const r = document.querySelector('input[name="pf-ambiance"][value=""]'); if (r) r.checked = true;
+  }
+}));
+$('pf-audio').addEventListener('change', () => mcVolume($('pf-audio').checked ? (volumeLevel || 3) : 0));
+$('pf-voice').addEventListener('change', () => {
+  try { if ($('pf-voice').value) localStorage.setItem('mnemo-voix', $('pf-voice').value); else localStorage.removeItem('mnemo-voix'); } catch (e) {}
+  speak('Voici la voix choisie.', 'femme');
+});
+$('pf-handedness').addEventListener('change', () => mcLateralite($('pf-handedness').value === 'left'));
+document.querySelectorAll('input[name="pf-ambiance"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) mcAmbiance(r.value); }));
+/* la photo du haut est celle du joueur (la même que dans sa fiche) */
+$('mc-photo-input').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !currentUser) return;
+  let data;
+  try { data = await resizePhoto(f); } catch (ex) { alert('Cette image ne peut pas être lue. Essayez une photo au format JPEG ou PNG.'); return; }
+  playerProfile = { ...(playerProfile || { adultes: [] }), enfant: { ...(playerProfile?.enfant || {}), photo: data } };
+  mcPhoto(); updateAccountBar();
+  const slot = $('profile-fields').querySelector('#pro-enfant-box .photo-slot');
+  if (slot) { slot.querySelector('.f-photo').value = data; slot.querySelector('.photo-thumb').innerHTML = `<img src="${data}" alt="" />`; }
+  try { await saveProfile(currentUser.uid, playerProfile); } catch (ex) { console.warn(ex); }
+});
