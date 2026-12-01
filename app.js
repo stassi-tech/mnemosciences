@@ -1,3 +1,4 @@
+/* MNEMOSCIENCES v14 — app.js (assemblé) */
 /* ============================================================
    MNEMOSCIENCES — programme de l'application
    Les sciences à travers la mémoire, du CE1 à la 3e.
@@ -20,8 +21,9 @@
    v10 : après une erreur, le sorcier s'efface au bout de 3 secondes (ou dès qu'on répond) pour laisser voir la figure.
    v11 : au CE, chaque exercice passe d'une quinzaine à une trentaine de questions (213 nouvelles, toutes illustrées).
    v12 : sur smartphone, le bandeau ne garde que ←, 🏠, le volume et ☰ ; les autres icônes passent dans le menu ☰.
-   v13 : la voix utilise aussi les écritures publiées par l'atelier de prononciation (commun aux trois applications). */
-const APP_VERSION = 'v13';
+   v13 : la voix utilise aussi les écritures publiées par l'atelier de prononciation (commun aux trois applications).
+   v14 : l'explication s'écrit sur le tableau ; les sorciers parlent dans la marge de droite ; option gaucher (marge à gauche). */
+const APP_VERSION = 'v14';
 
 const $ = (id) => document.getElementById(id);
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -4149,6 +4151,8 @@ function erreur(choisie) {
    le joueur touche une réponse ou une touche du clavier. */
 let minuteurSorcier = null;
 function retireSorcier(delai = 0) {
+  /* v14 : le sorcier parle dans la marge de droite, il ne cache plus le tableau : il ne part plus tout seul */
+  if (delai > 0) return;
   clearTimeout(minuteurSorcier);
   minuteurSorcier = setTimeout(() => {
     const st = $('nat-character-stage');
@@ -4169,7 +4173,10 @@ function repondu(juste) {
   const inp = $('mm-input'); if (inp) { inp.readOnly = true; inp.classList.add(juste ? 'juste' : 'montree'); }
   $('mm-indice')?.classList.add('hidden');
   if (q.figureCorrection) { const f = document.querySelector('#nat-sentence .mm-figure'); if (f) f.innerHTML = q.figureCorrection; }
-  $('nat-correction-details').innerHTML = nbspFr(q.explication);
+  /* v14 : l'explication s'écrit sur le tableau, sous la question et la figure ; la marge de droite garde la
+     consigne, les réponses et les sorciers */
+  $('nat-sentence').insertAdjacentHTML('beforeend', `<span class="mm-explic-tableau">${nbspFr(q.explication)}</span>`);
+  $('nat-correction-details').innerHTML = '';
   $('nat-correction').classList.remove('hidden');
   $('nat-verdict-square').className = `verdict-square ${juste ? (game.essais === 0 ? 'correct' : 'half') : 'wrong'}`;
   $('nat-score-label').textContent = scoreLabel(game.score);
@@ -4986,6 +4993,21 @@ document.querySelectorAll('input[name="ambiance"]').forEach((r) => r.addEventLis
   ambiance = r.value; applyAmbiance(ambiance);
   try { localStorage.setItem('mnemosciences-ambiance', ambiance); } catch (e) {}
 }));
+/* v14 : DROITIER OU GAUCHER (comme dans MNEMART) — la marge (consigne, réponses, sorciers) passe à droite ou à gauche
+   du tableau. Pourquoi : un gaucher qui touche l'écran ou tient la souris de la main gauche ne doit pas cacher le
+   tableau avec son bras. Le choix est gardé sur l'appareil, sous le même nom pour MNEMOGRAM, MNEMOMATHS,
+   MNEMOSCIENCES et MNEMORTHO (même site) : il suffit de le régler une fois. */
+function applyLateralite(gaucher) { document.body.classList.toggle('lefty', !!gaucher); }
+let gaucher = false; try { gaucher = localStorage.getItem('handedness') === 'lefty'; } catch (e) {}
+applyLateralite(gaucher);
+document.querySelectorAll('input[name="lateralite"]').forEach((r) => {
+  r.checked = (r.value === 'gauche') === gaucher;
+  r.addEventListener('change', () => {
+    if (!r.checked) return;
+    gaucher = r.value === 'gauche'; applyLateralite(gaucher);
+    try { localStorage.setItem('handedness', gaucher ? 'lefty' : 'righty'); } catch (e) {}
+  });
+});
 document.addEventListener('click', (e) => { const p = $('ambiance-picker'); if (!p.classList.contains('hidden') && !p.contains(e.target) && e.target.id !== 'global-ambiance-button') p.classList.add('hidden'); });
 ['mentions-modal', 'contact-modal', 'info-modal'].forEach((id) => {
   $(id).addEventListener('click', (e) => { if (e.target.id === id || e.target.closest('[data-close]')) $(id).classList.add('hidden'); });
