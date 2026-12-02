@@ -1,11 +1,11 @@
-/* MNEMOSCIENCES — service worker (v15)
+/* MNEMOSCIENCES — service worker (v16)
    Pourquoi ce fichier : sans lui, le navigateur va chercher l'application sur internet à chaque ouverture.
    Avec lui, il en garde une copie sur l'appareil (la « réserve ») et s'en sert quand il n'y a pas de réseau.
    Règle :
    - pages, app.js, style.css : on essaie d'abord internet (pour avoir la dernière version), sinon la réserve ;
    - images et bibliothèques Firebase : la réserve d'abord (elles ne changent pas), sinon internet.
    À chaque nouvelle version, changer VERSION ci-dessous : l'ancienne réserve est alors effacée. */
-const VERSION = 'mnemosciences-v15';
+const VERSION = 'mnemosciences-v16';
 const FICHIERS = [
   './', 'index.html', 'index.html?v=14', 'app.js?v=14', 'style.css?v=14', 'manifest.json',
   'fiche-matiere.html', 'fiche-vivant.html', 'fiche-technique.html',

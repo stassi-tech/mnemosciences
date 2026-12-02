@@ -1,4 +1,4 @@
-/* MNEMOSCIENCES v15 — app.js (assemblé) */
+/* MNEMOSCIENCES v16 — app.js (assemblé) */
 /* ============================================================
    MNEMOSCIENCES — programme de l'application
    Les sciences à travers la mémoire, du CE1 à la 3e.
@@ -23,8 +23,9 @@
    v12 : sur smartphone, le bandeau ne garde que ←, 🏠, le volume et ☰ ; les autres icônes passent dans le menu ☰.
    v13 : la voix utilise aussi les écritures publiées par l'atelier de prononciation (commun aux trois applications).
    v14 : l'explication s'écrit sur le tableau ; les sorciers parlent dans la marge de droite ; option gaucher (marge à gauche).
-   v15 : Mon compte prend le même chemin que dans Mnemart (accueil du compte, paramètres techniques, personnalisation, fiche du joueur, scores). */
-const APP_VERSION = 'v15';
+   v15 : Mon compte prend le même chemin que dans Mnemart (accueil du compte, paramètres techniques, personnalisation, fiche du joueur, scores).
+   v16 : le pavé devient une petite calculatrice (+ − × ÷, =, C), comme dans MNEMOMATHS. */
+const APP_VERSION = 'v16';
 
 const $ = (id) => document.getElementById(id);
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -4034,7 +4035,7 @@ function fabriqueQuestions(e) {
     const p = n > 1 ? k / (n - 1) : 0, g = ordre[k % ordre.length];
     let q, cle, essai = 0;
     do { q = GEN[g](p); cle = `${q.enonce}|${q.rep}|${q.figure || ''}`; essai += 1; } while (vus.has(cle) && essai < 30);
-    vus.add(cle); L.push(q);
+    vus.add(cle); q.gen = q.gen || g; L.push(q);   /* v14 : on retient l'exercice d'où vient la question (calculatrice ou non) */
   }
   return L;
 }
@@ -4078,14 +4079,20 @@ function showQuestion() {
   $('nat-instruction').textContent = q.saisie ? 'Écris ta réponse :' : 'Choisis la bonne réponse :';
   const z = $('mm-zone');
   if (q.saisie) {
+    const calc = q.saisie.type !== 'minutes' && !sansCalculatrice(q);   /* v14 : la petite calculatrice */
     z.innerHTML = `<form class="mm-saisie" id="mm-form" autocomplete="off"><input id="mm-input" name="mm-reponse-calcul" type="text" inputmode="${q.saisie.h || q.saisie.neg ? 'text' : 'decimal'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="Ta réponse" placeholder="${q.saisie.h ? '15 h 45' : '?'}" />${q.saisie.unite ? `<span class="mm-unite">${q.saisie.unite}</span>` : ''}</form>
       <p id="mm-indice" class="mm-indice hidden" aria-live="polite"></p>
-      <div class="mm-clavier${q.saisie.h || q.saisie.neg ? ' avec-h' : ''}">${touchesClavier(q.saisie.h, q.saisie.neg).map((t) => `<button type="button" class="mm-touche" data-t="${t}">${t}</button>`).join('')}</div>
+      ${calc ? '<p id="mm-calcul" class="mm-calcul hidden" aria-live="polite"></p>' : ''}
+      <div class="mm-clavier${calc ? ' calc' : (q.saisie.h || q.saisie.neg ? ' avec-h' : '')}">${(calc ? touchesCalculatrice : touchesClavier)(q.saisie.h, q.saisie.neg).map((t) => `<button type="button" class="mm-touche${/^[+−×÷]$/.test(t) && calc ? ' op' : ''}${t === '=' ? ' egal' : ''}" data-t="${t}"${t === '=' ? ` style="grid-column:span ${3 - (q.saisie.neg ? 1 : 0) - (q.saisie.h ? 1 : 0)}"` : ''}>${t}</button>`).join('')}</div>
       <button type="button" class="primary-button mm-valider" id="mm-valider">Valider ✓</button>`;
     const inp = $('mm-input');
     z.querySelectorAll('.mm-touche').forEach((b) => b.addEventListener('click', () => {
       if (game.repondu) return;
       const t = b.dataset.t;
+      if (calc && t === 'C') { inp.value = ''; $('mm-calcul')?.classList.add('hidden'); return; }
+      if (calc && t === '=') { faisLeCalcul(inp); return; }
+      if (calc && /^[+−×÷]$/.test(t)) { inp.value = inp.value.trim().replace(/[+−×÷]$/, '') + t; return; }   /* une opération remplace la précédente si on se reprend */
+      if (t === '±') { inp.value = inp.value.startsWith('−') ? inp.value.slice(1) : `−${inp.value}`; return; }
       if (t === '⌫') inp.value = inp.value.slice(0, -1);
       else if (t === 'h') inp.value = `${inp.value.trim()} h `;
       else if (t === '−') inp.value = inp.value.startsWith('−') ? inp.value.slice(1) : `−${inp.value}`; /* v6 : change le signe */
@@ -4113,7 +4120,9 @@ function showQuestion() {
 function montreIndice(t) { const el = $('mm-indice'); if (!el) return; el.innerHTML = t; el.classList.remove('hidden'); }
 function valideSaisie() {
   if (game.repondu || game.fini) return;
-  const q = game.questions[game.index], inp = $('mm-input'), brut = inp.value.trim();
+  const q = game.questions[game.index], inp = $('mm-input');
+  if (q.saisie && q.saisie.type !== 'minutes' && !sansCalculatrice(q) && contientOperation(inp.value)) faisLeCalcul(inp);   /* v14 : un calcul dans la case est d'abord calculé */
+  const brut = inp.value.trim();
   if (!brut) { montreIndice('Écris d\'abord ta réponse.'); return; }
   const val = q.saisie.type === 'minutes' ? lisMinutes(brut) : lisNombre(brut);
   if (Number.isNaN(val)) { montreIndice(q.saisie.type === 'minutes' ? 'Écris une heure, par exemple <strong>15 h 45</strong>.' : 'Écris seulement un nombre, par exemple <strong>56</strong> ou <strong>4,50</strong>.'); return; }
@@ -5188,3 +5197,61 @@ $('mc-photo-input').addEventListener('change', async (e) => {
   if (slot) { slot.querySelector('.f-photo').value = data; slot.querySelector('.photo-thumb').innerHTML = `<img src="${data}" alt="" />`; }
   try { await saveProfile(currentUser.uid, playerProfile); } catch (ex) { console.warn(ex); }
 });
+/* ============================================================
+   LA PETITE CALCULATRICE (MNEMOSCIENCES v16, comme dans MNEMOMATHS v14)
+   Retour de Stéphane (sur MNEMOMATHS) : le pavé de chiffres ne faisait qu'écrire des chiffres ; pour trouver le troisième angle
+   d'un triangle, il faut pourtant calculer 54 + 52 = 106, puis 180 − 106 = 74. Le pavé devient donc une
+   calculatrice simple, avec les quatre opérations et rien de plus : + − × ÷, « = » et « C » pour effacer.
+   On écrit le calcul dans la case (54 + 52), on appuie sur « = » : le résultat le remplace, et le calcul fait
+   reste écrit au-dessus. « Valider » avec un calcul dans la case calcule d'abord, puis valide le résultat.
+   Comme sur les calculatrices du collège, × et ÷ passent avant + et −.
+   ============================================================ */
+function sansCalculatrice(q) {
+  if (typeof CALC_EXERCICES_SANS === 'undefined') return false;
+  return CALC_EXERCICES_SANS.has(q.gen);
+}
+/* lit et calcule « 54 + 52 », « 180 − 106 », « 3,5 × 4 », « 12 ÷ 4 + 1 » ; NaN si ce n'est pas un calcul valable */
+function calculeExpression(s) {
+  const t = String(s || '').replace(/[\s  ]/g, '').replace(/[*xX]/g, '×').replace(/\//g, '÷').replace(/[-–]/g, '−').replace(/,/g, '.');
+  const jetons = t.match(/\d+(?:\.\d+)?|[+−×÷]/g);
+  if (!jetons || jetons.join('') !== t) return NaN;
+  /* nombres et opérateurs, avec un moins devant un nombre (au début ou après un opérateur) */
+  const L = [];
+  for (let i = 0; i < jetons.length; i += 1) {
+    const j = jetons[i];
+    if (/^\d/.test(j)) { L.push(Number(j)); continue; }
+    const avantOp = !L.length || typeof L[L.length - 1] === 'string';
+    if (j === '−' && avantOp && /^\d/.test(jetons[i + 1] || '')) { L.push(-Number(jetons[i + 1])); i += 1; continue; }
+    if (avantOp) return NaN;
+    L.push(j);
+  }
+  if (!L.length || typeof L[L.length - 1] === 'string') return NaN;
+  /* d'abord × et ÷, puis + et − */
+  const P = [L[0]];
+  for (let i = 1; i < L.length; i += 2) {
+    const op = L[i], b = L[i + 1];
+    if (op === '×') P[P.length - 1] *= b;
+    else if (op === '÷') { if (b === 0) return NaN; P[P.length - 1] /= b; }
+    else P.push(op, b);
+  }
+  let r = P[0];
+  for (let i = 1; i < P.length; i += 2) r = P[i] === '+' ? r + P[i + 1] : r - P[i + 1];
+  return Math.round(r * 1e9) / 1e9;
+}
+const contientOperation = (s) => /\d\s*[+−×÷*/xX-]\s*[−-]?\d/.test(String(s || '').replace(/[\s  ]/g, ''));
+const joliCalcul = (s) => String(s || '').replace(/[\s  ]/g, '').replace(/[*xX]/g, '×').replace(/\//g, '÷').replace(/(\d)[-–]/g, '$1−').replace(/([+−×÷])/g, ' $1 ').replace(/\s+/g, ' ').trim();
+/* « = » : remplace le calcul par son résultat, et garde le calcul écrit au-dessus. Renvoie false si ce n'est pas un calcul. */
+function faisLeCalcul(inp) {
+  if (!contientOperation(inp.value)) return false;
+  const r = calculeExpression(inp.value);
+  const trace = $('mm-calcul');
+  if (Number.isNaN(r)) { if (trace) { trace.textContent = 'Ce calcul n\'est pas complet.'; trace.classList.remove('hidden'); } return false; }
+  const res = fmtN(r);
+  if (trace) { trace.textContent = `${joliCalcul(inp.value)} = ${res}`; trace.classList.remove('hidden'); }
+  inp.value = res;
+  return true;
+}
+/* les touches : chiffres et opérations sur quatre colonnes, puis C (effacer), ± et h si besoin, et = */
+function touchesCalculatrice(h, neg) {
+  return ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', ',', '⌫', '+', 'C', ...(neg ? ['±'] : []), ...(h ? ['h'] : []), '='];
+}

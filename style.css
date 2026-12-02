@@ -1,4 +1,4 @@
-/* MNEMOSCIENCES v15 — feuille de style */
+/* MNEMOSCIENCES v16 — feuille de style */
 /* ============================================================
    MNEMOGRAM — feuille de style
    Reprend l'interface de Mnemart (ambiance de base « Salon Renoir » : beige / bronze),
@@ -1032,3 +1032,10 @@ body.lefty .quiz-grid > * { direction:ltr; }
 @media (hover:hover) { .mc-bouton-vert:hover { background:#fff; color:var(--accent-dark); border-color:var(--accent-dark); } }
 .mc-section .mes-donnees { margin-top:16px; }
 @media (max-width:560px) { .mc-card { padding:28px 18px; } .mc-grille { grid-template-columns:1fr; } }
+
+/* LA PETITE CALCULATRICE : quatre colonnes, les opérations en couleur, « = » large, le calcul fait écrit au-dessus */
+.mm-clavier.calc { grid-template-columns:repeat(4,1fr); }
+.mm-touche.op { background:#f3ead8; color:var(--cta-dark, #4a2f1c); }
+.mm-touche.egal { background:var(--cta); border-color:var(--cta); color:#fff; }
+.mm-calcul { margin:8px 0 0; font:700 1rem Arial,sans-serif; color:var(--muted); text-align:right; }
+@media (hover:hover) { .mm-touche.egal:hover:not(:disabled) { background:var(--cta-dark); border-color:var(--cta-dark); color:#fff; } .mm-touche.op:hover:not(:disabled) { color:var(--ink); } }
